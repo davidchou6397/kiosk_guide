@@ -1,0 +1,1831 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Windows 公用電腦自動還原系統 - 完整實作指引</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft JhengHei', 'Segoe UI', Arial, sans-serif;
+            line-height: 1.8;
+            color: #333;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        header {
+            background: linear-gradient(135deg, #2d3748 0%, #1a202c 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        nav {
+            background: #f7fafc;
+            padding: 20px;
+            border-bottom: 3px solid #667eea;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        nav ul {
+            list-style: none;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        nav a {
+            text-decoration: none;
+            color: #2d3748;
+            padding: 10px 20px;
+            border-radius: 25px;
+            transition: all 0.3s;
+            font-weight: 500;
+            background: white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        nav a:hover {
+            background: #667eea;
+            color: white;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 10px rgba(102,126,234,0.4);
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        section {
+            margin-bottom: 50px;
+            animation: fadeIn 0.6s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h2 {
+            color: #2d3748;
+            font-size: 2em;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid #667eea;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        h3 {
+            color: #4a5568;
+            font-size: 1.5em;
+            margin: 25px 0 15px;
+            padding-left: 15px;
+            border-left: 5px solid #667eea;
+        }
+
+        h4 {
+            color: #667eea;
+            font-size: 1.2em;
+            margin: 20px 0 10px;
+        }
+
+        .card {
+            background: #f7fafc;
+            border-radius: 12px;
+            padding: 25px;
+            margin: 20px 0;
+            border-left: 5px solid #667eea;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.07);
+            transition: all 0.3s;
+        }
+
+        .card:hover {
+            box-shadow: 0 8px 15px rgba(0,0,0,0.15);
+            transform: translateX(5px);
+        }
+
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background: white;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .comparison-table th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        .comparison-table td {
+            padding: 15px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .comparison-table tr:hover {
+            background: #f7fafc;
+        }
+
+        .code-block {
+            background: #1a202c;
+            color: #e2e8f0;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 15px 0;
+            overflow-x: auto;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 0.9em;
+            line-height: 1.6;
+            position: relative;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+
+        .code-block::before {
+            content: attr(data-lang);
+            position: absolute;
+            top: 5px;
+            right: 10px;
+            background: #667eea;
+            color: white;
+            padding: 2px 10px;
+            border-radius: 4px;
+            font-size: 0.75em;
+            font-weight: 600;
+        }
+
+        .keyword { color: #c678dd; }
+        .string { color: #98c379; }
+        .comment { color: #5c6370; font-style: italic; }
+        .function { color: #61afef; }
+
+        .alert {
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            border-left: 5px solid;
+            display: flex;
+            align-items: flex-start;
+            gap: 15px;
+        }
+
+        .alert-warning {
+            background: #fffbeb;
+            border-color: #f59e0b;
+            color: #78350f;
+        }
+
+        .alert-info {
+            background: #eff6ff;
+            border-color: #3b82f6;
+            color: #1e3a8a;
+        }
+
+        .alert-success {
+            background: #f0fdf4;
+            border-color: #10b981;
+            color: #064e3b;
+        }
+
+        .alert-danger {
+            background: #fef2f2;
+            border-color: #ef4444;
+            color: #7f1d1d;
+        }
+
+        .alert-icon {
+            font-size: 1.5em;
+            font-weight: bold;
+        }
+
+        .step-list {
+            counter-reset: step-counter;
+            list-style: none;
+            padding: 0;
+        }
+
+        .step-list li {
+            counter-increment: step-counter;
+            margin: 20px 0;
+            padding: 20px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            position: relative;
+            padding-left: 70px;
+        }
+
+        .step-list li::before {
+            content: counter(step-counter);
+            position: absolute;
+            left: 20px;
+            top: 20px;
+            width: 35px;
+            height: 35px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.2em;
+        }
+
+        .collapsible {
+            background: #667eea;
+            color: white;
+            cursor: pointer;
+            padding: 15px 20px;
+            border: none;
+            border-radius: 8px;
+            text-align: left;
+            font-size: 1.1em;
+            font-weight: 600;
+            width: 100%;
+            margin: 10px 0;
+            transition: all 0.3s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .collapsible:hover {
+            background: #5568d3;
+            box-shadow: 0 4px 8px rgba(102,126,234,0.3);
+        }
+
+        .collapsible::after {
+            content: '▼';
+            font-size: 0.8em;
+            transition: transform 0.3s;
+        }
+
+        .collapsible.active::after {
+            transform: rotate(180deg);
+        }
+
+        .collapsible-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease-out;
+            background: #f7fafc;
+            border-radius: 0 0 8px 8px;
+        }
+
+        .collapsible-content-inner {
+            padding: 20px;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+            margin: 5px;
+        }
+
+        .badge-pro { background: #10b981; color: white; }
+        .badge-free { background: #3b82f6; color: white; }
+        .badge-recommended { background: #f59e0b; color: white; }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            margin: 20px 0;
+        }
+
+        .feature-box {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            transition: all 0.3s;
+        }
+
+        .feature-box:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 15px rgba(0,0,0,0.2);
+        }
+
+        .feature-box h4 {
+            margin-top: 0;
+            color: #667eea;
+        }
+
+        .pros-cons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin: 20px 0;
+        }
+
+        .pros, .cons {
+            padding: 20px;
+            border-radius: 8px;
+        }
+
+        .pros {
+            background: #f0fdf4;
+            border-left: 5px solid #10b981;
+        }
+
+        .cons {
+            background: #fef2f2;
+            border-left: 5px solid #ef4444;
+        }
+
+        .pros h4, .cons h4 {
+            margin-top: 0;
+        }
+
+        .pros ul, .cons ul {
+            padding-left: 20px;
+            margin-top: 10px;
+        }
+
+        footer {
+            background: #2d3748;
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                border-radius: 0;
+            }
+
+            header h1 {
+                font-size: 1.8em;
+            }
+
+            .content {
+                padding: 20px;
+            }
+
+            nav ul {
+                flex-direction: column;
+            }
+
+            .pros-cons {
+                grid-template-columns: 1fr;
+            }
+
+            .grid-2 {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .toc {
+            background: #f7fafc;
+            padding: 25px;
+            border-radius: 12px;
+            margin: 30px 0;
+            border: 2px solid #667eea;
+        }
+
+        .toc h3 {
+            border-left: none;
+            padding-left: 0;
+            margin-top: 0;
+        }
+
+        .toc ol {
+            padding-left: 25px;
+        }
+
+        .toc li {
+            margin: 10px 0;
+        }
+
+        .toc a {
+            color: #667eea;
+            text-decoration: none;
+            transition: all 0.3s;
+        }
+
+        .toc a:hover {
+            color: #764ba2;
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🖥️ Windows 公用電腦自動還原系統</h1>
+            <p>完整實作指引 - 公用電腦、自助終端機、展示機專用方案</p>
+        </header>
+
+        <nav>
+            <ul>
+                <li><a href="#overview">方案總覽</a></li>
+                <li><a href="#deepfreeze">Deep Freeze</a></li>
+                <li><a href="#kiosk">Kiosk Mode</a></li>
+                <li><a href="#grouppolicy">Group Policy</a></li>
+                <li><a href="#autostart">開機自動載入</a></li>
+                <li><a href="#bios">BIOS 設定</a></li>
+                <li><a href="#security">系統保護</a></li>
+            </ul>
+        </nav>
+
+        <div class="content">
+            <!-- 目錄 -->
+            <div class="toc">
+                <h3>📑 快速導航</h3>
+                <ol>
+                    <li><a href="#overview">系統還原方案比較</a></li>
+                    <li><a href="#deepfreeze">Deep Freeze 專業方案</a></li>
+                    <li><a href="#kiosk">Windows Kiosk Mode (推薦)</a></li>
+                    <li><a href="#grouppolicy">Group Policy 限制設定</a></li>
+                    <li><a href="#autostart">開機自動載入程式</a></li>
+                    <li><a href="#bios">BIOS/UEFI 設定</a></li>
+                    <li><a href="#security">系統保護與管理</a></li>
+                    <li><a href="#scripts">實用腳本工具</a></li>
+                </ol>
+            </div>
+
+            <!-- Section 1: 方案總覽 -->
+            <section id="overview">
+                <h2>📊 一、系統還原方案總覽</h2>
+                
+                <div class="alert alert-info">
+                    <span class="alert-icon">💡</span>
+                    <div>
+                        <strong>適用場景：</strong>網咖、學校機房、圖書館公用電腦、自助服務終端機、展示機、測試環境等需要在每次重啟後恢復到原始狀態的電腦系統。
+                    </div>
+                </div>
+
+                <h3>1.1 商業付費方案</h3>
+                <table class="comparison-table">
+                    <thead>
+                        <tr>
+                            <th>方案名稱</th>
+                            <th>價格</th>
+                            <th>優點</th>
+                            <th>缺點</th>
+                            <th>推薦指數</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Deep Freeze</strong></td>
+                            <td>NT$ 1,500 ~ 3,000 /台</td>
+                            <td>
+                                • 業界標準，穩定可靠<br>
+                                • 支援排程解凍<br>
+                                • 可遠端管理<br>
+                                • ThawSpace 功能
+                            </td>
+                            <td>
+                                • 需授權費用<br>
+                                • 忘記密碼難救援
+                            </td>
+                            <td>⭐⭐⭐⭐⭐</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Reboot Restore RX</strong></td>
+                            <td>免費版 / Pro $49 USD</td>
+                            <td>
+                                • 免費版功能完整<br>
+                                • 簡單易用<br>
+                                • 支援多重開機
+                            </td>
+                            <td>
+                                • 免費版有廣告<br>
+                                • 進階功能需付費
+                            </td>
+                            <td>⭐⭐⭐⭐</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Shadow Defender</strong></td>
+                            <td>$39 USD</td>
+                            <td>
+                                • 價格實惠<br>
+                                • 效能優異<br>
+                                • 可選擇性保護磁碟
+                            </td>
+                            <td>
+                                • 中文支援較少<br>
+                                • 社群資源較少
+                            </td>
+                            <td>⭐⭐⭐⭐</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h3>1.2 Windows 內建免費方案</h3>
+                <div class="grid-2">
+                    <div class="feature-box">
+                        <h4>🏆 Windows Kiosk Mode</h4>
+                        <span class="badge badge-recommended">最推薦</span>
+                        <span class="badge badge-free">免費</span>
+                        <p><strong>適用版本：</strong>Windows 10/11 Pro、Enterprise、Education</p>
+                        <div class="pros-cons" style="grid-template-columns: 1fr; gap: 10px;">
+                            <div class="pros">
+                                <h4>✅ 優點</h4>
+                                <ul>
+                                    <li>完全免費內建功能</li>
+                                    <li>由 Microsoft 官方支援</li>
+                                    <li>可限制使用者只執行特定程式</li>
+                                    <li>設定彈性高</li>
+                                </ul>
+                            </div>
+                            <div class="cons">
+                                <h4>❌ 限制</h4>
+                                <ul>
+                                    <li>需要 Windows Pro 以上版本</li>
+                                    <li>設定較複雜</li>
+                                    <li>需搭配 Group Policy</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="feature-box">
+                        <h4>Group Policy + 強制設定檔</h4>
+                        <span class="badge badge-free">免費</span>
+                        <p><strong>適用版本：</strong>Windows 10/11 Pro+</p>
+                        <div class="pros-cons" style="grid-template-columns: 1fr; gap: 10px;">
+                            <div class="pros">
+                                <h4>✅ 優點</h4>
+                                <ul>
+                                    <li>完全免費</li>
+                                    <li>設定靈活</li>
+                                    <li>可細緻控制權限</li>
+                                </ul>
+                            </div>
+                            <div class="cons">
+                                <h4>❌ 限制</h4>
+                                <ul>
+                                    <li>需要較多設定步驟</li>
+                                    <li>檔案系統不會還原</li>
+                                    <li>使用者仍可寫入檔案</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="alert alert-warning">
+                    <span class="alert-icon">⚠️</span>
+                    <div>
+                        <strong>重要提醒：</strong>Windows Home 版本無法使用 Group Policy 和 Kiosk Mode，建議升級至 Pro 版或使用商業方案如 Deep Freeze。
+                    </div>
+                </div>
+            </section>
+
+            <!-- Section 2: Deep Freeze -->
+            <section id="deepfreeze">
+                <h2>❄️ 二、Deep Freeze 完整實作</h2>
+                
+                <h3>2.1 安裝與初始設定</h3>
+                <div class="card">
+                    <h4>安裝步驟</h4>
+                    <ol class="step-list">
+                        <li>
+                            <strong>下載 Deep Freeze</strong><br>
+                            從官網下載對應版本（Standard / Enterprise）
+                        </li>
+                        <li>
+                            <strong>執行安裝程式</strong><br>
+                            選擇安裝路徑，建議使用預設路徑
+                        </li>
+                        <li>
+                            <strong>設定密碼</strong><br>
+                            <div class="alert alert-danger" style="margin-top: 10px;">
+                                <span class="alert-icon">🔐</span>
+                                <div><strong>務必記住此密碼！</strong>忘記密碼將無法解凍系統，需要完整重灌。</div>
+                            </div>
+                        </li>
+                        <li>
+                            <strong>選擇保護模式</strong><br>
+                            • Boot Frozen (凍結) - 每次重啟還原<br>
+                            • Boot Thawed (解凍) - 允許變更
+                        </li>
+                        <li>
+                            <strong>重新啟動電腦</strong><br>
+                            系統重啟後 Deep Freeze 即開始運作
+                        </li>
+                    </ol>
+                </div>
+
+                <h3>2.2 進階功能配置</h3>
+                
+                <button class="collapsible">ThawSpace 設定（保留資料區）</button>
+                <div class="collapsible-content">
+                    <div class="collapsible-content-inner">
+                        <p>ThawSpace 是一個虛擬磁碟區，即使在凍結狀態下也能保存資料。</p>
+                        <ol>
+                            <li>開啟 Deep Freeze Configuration</li>
+                            <li>選擇 "ThawSpace" 頁籤</li>
+                            <li>勾選 "Create a ThawSpace"</li>
+                            <li>設定大小（建議 5-10 GB）</li>
+                            <li>指定磁碟機代號（例如 T:\）</li>
+                            <li>套用設定並重啟</li>
+                        </ol>
+                        <div class="alert alert-info">
+                            <span class="alert-icon">💡</span>
+                            <div>ThawSpace 適合存放使用者臨時檔案、列印佇列、應用程式暫存等需要保留的資料。</div>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="collapsible">排程解凍（Maintenance Schedule）</button>
+                <div class="collapsible-content">
+                    <div class="collapsible-content-inner">
+                        <p>自動排程解凍讓系統定期更新，無需手動操作。</p>
+                        <h4>設定 Windows Update 自動排程</h4>
+                        <ol>
+                            <li>Deep Freeze Console → Tasks → Maintenance</li>
+                            <li>新增維護排程：
+                                <ul>
+                                    <li>時間：每週三凌晨 3:00</li>
+                                    <li>動作：Thaw → Windows Update → Freeze</li>
+                                    <li>持續時間：2 小時</li>
+                                </ul>
+                            </li>
+                            <li>儲存排程</li>
+                        </ol>
+                        <div class="code-block" data-lang="Batch">
+<span class="comment">REM 手動觸發維護模式</span>
+DFC.exe /BOOTTHAWED /REBOOT
+
+<span class="comment">REM 排程下次重啟解凍一次</span>
+DFC.exe /THAWNEXTBOOT
+                        </div>
+                    </div>
+                </div>
+
+                <button class="collapsible">命令列控制（進階）</button>
+                <div class="collapsible-content">
+                    <div class="collapsible-content-inner">
+                        <div class="code-block" data-lang="Batch">
+<span class="comment">REM 檢查 Deep Freeze 狀態</span>
+DFC.exe /STATUS
+
+<span class="comment">REM 臨時解凍（僅此次重啟前有效）</span>
+DFC.exe /BOOTTHAWED
+
+<span class="comment">REM 永久解凍（需要密碼）</span>
+DFC.exe /THAW /PWD:<span class="string">你的密碼</span>
+
+<span class="comment">REM 重新凍結</span>
+DFC.exe /FREEZE /PWD:<span class="string">你的密碼</span>
+
+<span class="comment">REM 立即重啟並進入解凍模式</span>
+DFC.exe /BOOTTHAWED /REBOOT
+
+<span class="comment">REM 顯示版本資訊</span>
+DFC.exe /VERSION
+                        </div>
+                        
+                        <h4>建立快速解凍捷徑</h4>
+                        <div class="code-block" data-lang="VBScript">
+<span class="comment">' 儲存為 QuickThaw.vbs</span>
+<span class="keyword">Set</span> objShell = CreateObject(<span class="string">"WScript.Shell"</span>)
+password = <span class="string">"你的密碼"</span>
+objShell.Run <span class="string">"DFC.exe /THAWNEXTBOOT /PWD:"</span> & password, 0, <span class="keyword">True</span>
+MsgBox <span class="string">"系統將在下次重啟後進入解凍模式"</span>, 64, <span class="string">"Deep Freeze"</span>
+                        </div>
+                    </div>
+                </div>
+
+                <h3>2.3 緊急救援方法</h3>
+                <div class="alert alert-danger">
+                    <span class="alert-icon">🚨</span>
+                    <div>
+                        <strong>忘記 Deep Freeze 密碼？</strong><br>
+                        官方無提供密碼重置功能。唯一方法：
+                        <ol style="margin-top: 10px; padding-left: 20px;">
+                            <li>進入 Safe Mode</li>
+                            <li>刪除 Deep Freeze 檔案（需要 Linux Live USB）</li>
+                            <li>或完整重灌作業系統</li>
+                        </ol>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Section 3: Kiosk Mode -->
+            <section id="kiosk">
+                <h2>🏪 三、Windows Kiosk Mode 實作（推薦）</h2>
+                
+                <div class="alert alert-success">
+                    <span class="alert-icon">✨</span>
+                    <div>
+                        <strong>為什麼推薦 Kiosk Mode？</strong><br>
+                        • 完全免費的 Windows 內建功能<br>
+                        • 由 Microsoft 官方支援和更新<br>
+                        • 可限制使用者只能執行指定的應用程式<br>
+                        • 適合公用電腦、自助終端機、展示機
+                    </div>
+                </div>
+
+                <h3>3.1 前置需求</h3>
+                <div class="card">
+                    <ul>
+                        <li>✅ Windows 10/11 Pro、Enterprise 或 Education 版本</li>
+                        <li>✅ 管理員權限帳號</li>
+                        <li>✅ 已安裝要執行的應用程式</li>
+                        <li>❌ Windows Home 版本不支援</li>
+                    </ul>
+                </div>
+
+                <h3>3.2 建立 Kiosk 使用者帳戶</h3>
+                <div class="code-block" data-lang="PowerShell">
+<span class="comment"># 以管理員身份執行 PowerShell</span>
+
+<span class="comment"># 建立本地使用者</span>
+<span class="keyword">$Password</span> = ConvertTo-SecureString <span class="string">"Kiosk@2025"</span> -AsPlainText -Force
+<span class="function">New-LocalUser</span> <span class="string">"KioskUser"</span> -Password <span class="keyword">$Password</span> -FullName <span class="string">"Kiosk User"</span> -Description <span class="string">"自助終端機使用者"</span>
+
+<span class="comment"># 設定密碼永不過期</span>
+<span class="function">Set-LocalUser</span> -Name <span class="string">"KioskUser"</span> -PasswordNeverExpires <span class="keyword">$true</span>
+
+<span class="comment"># 設定自動登入（可選）</span>
+<span class="function">Set-ItemProperty</span> -Path <span class="string">"HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"</span> -Name <span class="string">"AutoAdminLogon"</span> -Value <span class="string">"1"</span>
+<span class="function">Set-ItemProperty</span> -Path <span class="string">"HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"</span> -Name <span class="string">"DefaultUserName"</span> -Value <span class="string">"KioskUser"</span>
+<span class="function">Set-ItemProperty</span> -Path <span class="string">"HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"</span> -Name <span class="string">"DefaultPassword"</span> -Value <span class="string">"Kiosk@2025"</span>
+                </div>
+
+                <h3>3.3 方案 A：單一應用程式 Kiosk</h3>
+                <p>適合只需要執行一個應用程式的場景（例如：網頁瀏覽器、點餐系統）。</p>
+
+                <button class="collapsible">使用 PowerShell 設定</button>
+                <div class="collapsible-content">
+                    <div class="collapsible-content-inner">
+                        <div class="code-block" data-lang="PowerShell">
+<span class="comment"># 方法 1: 使用 Microsoft Edge</span>
+<span class="function">Set-AssignedAccess</span> -UserName <span class="string">"KioskUser"</span> -AppUserModelId <span class="string">Microsoft.MicrosoftEdge_8wekyb3d8bbwe!MicrosoftEdge</span>
+
+<span class="comment"># 方法 2: 使用市集應用程式（例如計算機）</span>
+<span class="function">Set-AssignedAccess</span> -UserName <span class="string">"KioskUser"</span> -AppUserModelId <span class="string">Microsoft.WindowsCalculator_8wekyb3d8bbwe!App</span>
+
+<span class="comment"># 方法 3: 使用自訂的 Win32 應用程式</span>
+<span class="function">Set-AssignedAccess</span> -UserName <span class="string">"KioskUser"</span> -AppName <span class="string">"YourApp.exe"</span>
+
+<span class="comment"># 查詢已安裝的 UWP 應用程式 AppUserModelId</span>
+<span class="function">Get-AppxPackage</span> | Select Name, PackageFamilyName
+
+<span class="comment"># 移除 Kiosk 設定</span>
+<span class="function">Clear-AssignedAccess</span>
+                        </div>
+
+                        <h4>🔍 如何找到應用程式的 AppUserModelId？</h4>
+                        <div class="code-block" data-lang="PowerShell">
+<span class="comment"># 列出所有 UWP 應用程式</span>
+<span class="function">Get-StartApps</span> | Sort-Object Name | Format-Table Name, AppID
+
+<span class="comment"># 或使用詳細資訊</span>
+<span class="function">Get-AppxPackage</span> | Select Name, PackageFamilyName, InstallLocation | Out-GridView
+                        </div>
+
+                        <div class="alert alert-info">
+                            <span class="alert-icon">📝</span>
+                            <div>
+                                <strong>常用應用程式 AppUserModelId：</strong><br>
+                                • Microsoft Edge: <code>Microsoft.MicrosoftEdge_8wekyb3d8bbwe!MicrosoftEdge</code><br>
+                                • Chrome (從 Microsoft Store): <code>GoogleInc.GoogleChrome_KFY7RFYP7BZ7G!App</code><br>
+                                • 計算機: <code>Microsoft.WindowsCalculator_8wekyb3d8bbwe!App</code><br>
+                                • 照片: <code>Microsoft.Windows.Photos_8wekyb3d8bbwe!App</code>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="collapsible">使用 Windows 設定介面</button>
+                <div class="collapsible-content">
+                    <div class="collapsible-content-inner">
+                        <ol class="step-list">
+                            <li>開啟 <strong>設定</strong> → <strong>帳戶</strong> → <strong>其他使用者</strong></li>
+                            <li>點選 <strong>設定指定的存取權</strong></li>
+                            <li>選擇 <strong>KioskUser</strong> 帳戶</li>
+                            <li>選擇要執行的應用程式</li>
+                            <li>點選 <strong>確定</strong> 儲存設定</li>
+                        </ol>
+                    </div>
+                </div>
+
+                <h3>3.4 方案 B：多應用程式 Kiosk（進階）</h3>
+                <p>允許使用者執行多個指定的應用程式，適合需要較多功能的場景。</p>
+
+                <button class="collapsible">建立 XML 設定檔</button>
+                <div class="collapsible-content">
+                    <div class="collapsible-content-inner">
+                        <p>建立 <code>kiosk-config.xml</code> 檔案：</p>
+                        <div class="code-block" data-lang="XML">
+<span class="keyword">&lt;?xml version="1.0" encoding="utf-8" ?&gt;</span>
+&lt;AssignedAccessConfiguration xmlns=<span class="string">"http://schemas.microsoft.com/AssignedAccess/2017/config"</span>&gt;
+  &lt;Profiles&gt;
+    &lt;Profile Id=<span class="string">"{12345678-1234-1234-1234-123456789012}"</span>&gt;
+      &lt;AllAppsList&gt;
+        &lt;AllowedApps&gt;
+          <span class="comment">&lt;!-- UWP 應用程式 --&gt;</span>
+          &lt;App AppUserModelId=<span class="string">"Microsoft.MicrosoftEdge_8wekyb3d8bbwe!MicrosoftEdge"</span> /&gt;
+          &lt;App AppUserModelId=<span class="string">"Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"</span> /&gt;
+          &lt;App AppUserModelId=<span class="string">"Microsoft.Windows.Photos_8wekyb3d8bbwe!App"</span> /&gt;
+          
+          <span class="comment">&lt;!-- Win32 桌面應用程式 --&gt;</span>
+          &lt;App DesktopAppPath=<span class="string">"C:\Program Files\MyApp\app.exe"</span> /&gt;
+          &lt;App DesktopAppPath=<span class="string">"C:\Program Files (x86)\Adobe\Acrobat Reader DC\Reader\AcroRd32.exe"</span> /&gt;
+        &lt;/AllowedApps&gt;
+      &lt;/AllAppsList&gt;
+      
+      <span class="comment">&lt;!-- 開始功能表配置 --&gt;</span>
+      &lt;StartLayout&gt;
+        &lt;![CDATA[
+        &lt;LayoutModificationTemplate xmlns=<span class="string">"http://schemas.microsoft.com/Start/2014/LayoutModification"</span>&gt;
+          &lt;DefaultLayoutOverride&gt;
+            &lt;StartLayoutCollection&gt;
+              &lt;defaultlayout:StartLayout xmlns:defaultlayout=<span class="string">"http://schemas.microsoft.com/Start/2014/FullDefaultLayout"</span>&gt;
+                &lt;start:Group Name=<span class="string">"允許的應用程式"</span> xmlns:start=<span class="string">"http://schemas.microsoft.com/Start/2014/StartLayout"</span>&gt;
+                  &lt;start:Tile Size=<span class="string">"2x2"</span> Column=<span class="string">"0"</span> Row=<span class="string">"0"</span> AppUserModelID=<span class="string">"Microsoft.MicrosoftEdge_8wekyb3d8bbwe!MicrosoftEdge"</span> /&gt;
+                  &lt;start:Tile Size=<span class="string">"2x2"</span> Column=<span class="string">"2"</span> Row=<span class="string">"0"</span> AppUserModelID=<span class="string">"Microsoft.WindowsCalculator_8wekyb3d8bbwe!App"</span> /&gt;
+                &lt;/start:Group&gt;
+              &lt;/defaultlayout:StartLayout&gt;
+            &lt;/StartLayoutCollection&gt;
+          &lt;/DefaultLayoutOverride&gt;
+        &lt;/LayoutModificationTemplate&gt;
+        ]]&gt;
+      &lt;/StartLayout&gt;
+      
+      <span class="comment">&lt;!-- 工作列設定 --&gt;</span>
+      &lt;Taskbar ShowTaskbar=<span class="string">"true"</span>/&gt;
+    &lt;/Profile&gt;
+  &lt;/Profiles&gt;
+  
+  <span class="comment">&lt;!-- 使用者與設定檔關聯 --&gt;</span>
+  &lt;Configs&gt;
+    &lt;Config&gt;
+      &lt;Account&gt;KioskUser&lt;/Account&gt;
+      &lt;DefaultProfile Id=<span class="string">"{12345678-1234-1234-1234-123456789012}"</span>/&gt;
+    &lt;/Config&gt;
+  &lt;/Configs&gt;
+&lt;/AssignedAccessConfiguration&gt;
+                        </div>
+
+                        <h4>套用設定檔</h4>
+                        <div class="code-block" data-lang="PowerShell">
+<span class="comment"># 套用 XML 設定</span>
+<span class="keyword">$xml</span> = <span class="function">Get-Content</span> <span class="string">"C:\Config\kiosk-config.xml"</span> -Raw
+<span class="function">Set-AssignedAccess</span> -Configuration <span class="keyword">$xml</span>
+
+<span class="comment"># 驗證設定</span>
+<span class="function">Get-AssignedAccess</span>
+
+<span class="comment"># 移除設定</span>
+<span class="function">Clear-AssignedAccess</span>
+                        </div>
+                    </div>
+                </div>
+
+                <h3>3.5 Edge Kiosk 模式（網頁應用專用）</h3>
+                <div class="card">
+                    <p>Microsoft Edge 提供內建的 Kiosk 模式，非常適合網頁應用。</p>
+                    
+                    <h4>Digital Signage（數位看板模式）</h4>
+                    <div class="code-block" data-lang="Batch">
+<span class="comment">REM 全螢幕顯示單一網頁，自動重新整理</span>
+msedge.exe --kiosk https://your-website.com --edge-kiosk-type=fullscreen --kiosk-idle-timeout-minutes=5
+                    </div>
+
+                    <h4>Interactive Mode（互動模式）</h4>
+                    <div class="code-block" data-lang="Batch">
+<span class="comment">REM 允許瀏覽但限制在特定網域</span>
+msedge.exe --kiosk https://your-website.com --kiosk-printing
+
+<span class="comment">REM 多分頁模式</span>
+msedge.exe --kiosk <span class="string">"https://site1.com|https://site2.com"</span> --edge-kiosk-type=public-browsing
+                    </div>
+
+                    <h4>完整參數說明</h4>
+                    <ul>
+                        <li><code>--kiosk</code> - 啟用 Kiosk 模式</li>
+                        <li><code>--edge-kiosk-type=fullscreen</code> - 全螢幕無控制項</li>
+                        <li><code>--edge-kiosk-type=public-browsing</code> - 公開瀏覽模式</li>
+                        <li><code>--kiosk-printing</code> - 允許列印</li>
+                        <li><code>--no-first-run</code> - 跳過首次執行畫面</li>
+                        <li><code>--kiosk-idle-timeout-minutes=N</code> - N 分鐘無操作後重新載入</li>
+                    </ul>
+                </div>
+
+                <h3>3.6 開機自動啟動 Kiosk</h3>
+                <div class="code-block" data-lang="PowerShell">
+<span class="comment"># 設定自動登入 KioskUser</span>
+<span class="keyword">$RegPath</span> = <span class="string">"HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"</span>
+<span class="function">Set-ItemProperty</span> -Path <span class="keyword">$RegPath</span> -Name <span class="string">"AutoAdminLogon"</span> -Value <span class="string">"1"</span>
+<span class="function">Set-ItemProperty</span> -Path <span class="keyword">$RegPath</span> -Name <span class="string">"DefaultUserName"</span> -Value <span class="string">"KioskUser"</span>
+<span class="function">Set-ItemProperty</span> -Path <span class="keyword">$RegPath</span> -Name <span class="string">"DefaultPassword"</span> -Value <span class="string">"你的密碼"</span>
+
+<span class="comment"># 隱藏其他使用者</span>
+<span class="function">New-ItemProperty</span> -Path <span class="string">"HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System"</span> -Name <span class="string">"dontdisplaylastusername"</span> -Value 1 -PropertyType DWORD -Force
+                </div>
+            </section>
+
+            <!-- Section 4: Group Policy -->
+            <section id="grouppolicy">
+                <h2>🔒 四、Group Policy 系統限制設定</h2>
+                
+                <div class="alert alert-info">
+                    <span class="alert-icon">💡</span>
+                    <div>
+                        Group Policy（群組原則）是 Windows 內建的強大管理工具，可以限制使用者權限、鎖定系統設定、禁止存取特定功能。
+                    </div>
+                </div>
+
+                <h3>4.1 開啟本機群組原則編輯器</h3>
+                <div class="code-block" data-lang="Batch">
+<span class="comment">REM 按 Win + R，輸入：</span>
+gpedit.msc
+
+<span class="comment">REM 或使用 PowerShell：</span>
+Start-Process gpedit.msc
+                </div>
+
+                <h3>4.2 使用者設定 - 常用限制</h3>
+                
+                <button class="collapsible">系統限制</button>
+                <div class="collapsible-content">
+                    <div class="collapsible-content-inner">
+                        <p><strong>路徑：</strong>使用者設定 → 系統管理範本 → 系統</p>
+                        <table class="comparison-table">
+                            <thead>
+                                <tr>
+                                    <th>原則名稱</th>
+                                    <th>功能</th>
+                                    <th>建議設定</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>不要執行指定的 Windows 應用程式</td>
+                                    <td>禁止執行特定程式</td>
+                                    <td>已啟用<br>清單: cmd.exe, regedit.exe, taskmgr.exe, powershell.exe</td>
+                                </tr>
+                                <tr>
+                                    <td>防止存取命令提示字元</td>
+                                    <td>完全禁用 CMD</td>
+                                    <td>已啟用 (同時禁止批次檔)</td>
+                                </tr>
+                                <tr>
+                                    <td>防止存取登錄編輯工具</td>
+                                    <td>禁止 regedit</td>
+                                    <td>已啟用</td>
+                                </tr>
+                                <tr>
+                                    <td>移除工作管理員</td>
+                                    <td>禁止 Ctrl+Alt+Del</td>
+                                    <td>已啟用</td>
+                                </tr>
+                                <tr>
+                                    <td>關閉自動播放</td>
+                                    <td>防止 USB 自動執行</td>
+                                    <td>已啟用 (所有磁碟機)</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <button class="collapsible">檔案總管限制</button>
+                <div class="collapsible-content">
+                    <div class="collapsible-content-inner">
+                        <p><strong>路徑：</strong>使用者設定 → 系統管理範本 → Windows 元件 → 檔案總管</p>
+                        <table class="comparison-table">
+                            <thead>
+                                <tr>
+                                    <th>原則名稱</th>
+                                    <th>設定值</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>隱藏「本機」中的這些指定的磁碟機</td>
+                                    <td>已啟用 → 限制所有磁碟機 (或選擇性隱藏)</td>
+                                </tr>
+                                <tr>
+                                    <td>防止從「本機」存取磁碟機</td>
+                                    <td>已啟用 → 限制所有磁碟機</td>
+                                </tr>
+                                <tr>
+                                    <td>移除檔案總管的「工具」功能表</td>
+                                    <td>已啟用</td>
+                                </tr>
+                                <tr>
+                                    <td>移除「執行」功能表</td>
+                                    <td>已啟用</td>
+                                </tr>
+                                <tr>
+                                    <td>不在「開始」顯示磁碟機</td>
+                                    <td>已啟用</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <button class="collapsible">桌面與開始功能表限制</button>
+                <div class="collapsible-content">
+                    <div class="collapsible-content-inner">
+                        <p><strong>路徑：</strong>使用者設定 → 系統管理範本 → 桌面 / 開始功能表及工作列</p>
+                        <ul>
+                            <li>✅ 隱藏和停用桌面上的所有項目</li>
+                            <li>✅ 移除桌面上的「回收筒」圖示</li>
+                            <li>✅ 禁止使用者變更桌面圖示</li>
+                            <li>✅ 移除工作列的系統圖示 (音量、網路等)</li>
+                            <li>✅ 移除「執行」功能表</li>
+                            <li>✅ 移除關機、重新啟動、睡眠及休眠命令</li>
+                            <li>✅ 從「開始」功能表移除「設定」</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <button class="collapsible">Control Panel 限制</button>
+                <div class="collapsible-content">
+                    <div class="collapsible-content-inner">
+                        <p><strong>路徑：</strong>使用者設定 → 系統管理範本 → 控制台</p>
+                        <ul>
+                            <li>✅ 禁止存取控制台和電腦設定</li>
+                            <li>✅ 隱藏指定的控制台項目（選擇性）</li>
+                            <li>✅ 防止變更顯示設定</li>
+                            <li>✅ 防止變更滑鼠指標</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <h3>4.3 電腦設定 - 系統層級限制</h3>
+
+                <button class="collapsible">安全性原則</button>
+                <div class="collapsible-content">
+                    <div class="collapsible-content-inner">
+                        <p><strong>路徑：</strong>電腦設定 → Windows 設定 → 安全性設定 → 本機原則 → 安全性選項</p>
+                        <table class="comparison-table">
+                            <thead>
+                                <tr>
+                                    <th>原則</th>
+                                    <th>設定</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>互動式登入: 不顯示上次登入</td>
+                                    <td>已啟用</td>
+                                </tr>
+                                <tr>
+                                    <td>關機: 允許系統在未登入的情況下關機</td>
+                                    <td>已停用</td>
+                                </tr>
+                                <tr>
+                                    <td>使用者帳戶控制: 以管理員核准模式執行所有系統管理員</td>
+                                    <td>已啟用</td>
+                                </tr>
+                                <tr>
+                                    <td>帳戶: 限制本機帳戶使用空白密碼僅限主控台登入</td>
+                                    <td>已啟用</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <button class="collapsible">USB 儲存裝置限制</button>
+                <div class="collapsible-content">
+                    <div class="collapsible-content-inner">
+                        <p><strong>路徑：</strong>電腦設定 → 系統管理範本 → 系統 → 卸除式存放裝置存取</p>
+                        <ul>
+                            <li>✅ 所有卸除式存放裝置類別: 拒絕所有存取</li>
+                            <li>✅ 卸除式磁碟: 拒絕寫入存取 (僅允許讀取)</li>
+                            <li>✅ CD 和 DVD: 拒絕寫入存取</li>
+                        </ul>
+
+                        <h4>或使用登錄檔方式：</h4>
+                        <div class="code-block" data-lang="Batch">
+<span class="comment">REM 完全禁用 USB 儲存裝置</span>
+reg add <span class="string">"HKLM\SYSTEM\CurrentControlSet\Services\USBSTOR"</span> /v Start /t REG_DWORD /d 4 /f
+
+<span class="comment">REM 恢復 USB 儲存裝置</span>
+reg add <span class="string">"HKLM\SYSTEM\CurrentControlSet\Services\USBSTOR"</span> /v Start /t REG_DWORD /d 3 /f
+                        </div>
+                    </div>
+                </div>
+
+                <h3>4.4 快速部署腳本</h3>
+                <div class="card">
+                    <h4>一鍵套用所有限制設定</h4>
+                    <div class="code-block" data-lang="Batch">
+<span class="comment">@echo off</span>
+<span class="comment">REM 需要管理員權限執行</span>
+
+echo 正在套用 Group Policy 限制設定...
+
+<span class="comment">REM 禁用 CMD</span>
+reg add <span class="string">"HKCU\Software\Policies\Microsoft\Windows\System"</span> /v DisableCMD /t REG_DWORD /d 2 /f
+
+<span class="comment">REM 禁用登錄編輯器</span>
+reg add <span class="string">"HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\System"</span> /v DisableRegistryTools /t REG_DWORD /d 1 /f
+
+<span class="comment">REM 禁用工作管理員</span>
+reg add <span class="string">"HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\System"</span> /v DisableTaskMgr /t REG_DWORD /d 1 /f
+
+<span class="comment">REM 隱藏所有磁碟機</span>
+reg add <span class="string">"HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer"</span> /v NoDrives /t REG_DWORD /d 67108863 /f
+
+<span class="comment">REM 禁止存取控制台</span>
+reg add <span class="string">"HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer"</span> /v NoControlPanel /t REG_DWORD /d 1 /f
+
+<span class="comment">REM 移除執行功能</span>
+reg add <span class="string">"HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer"</span> /v NoRun /t REG_DWORD /d 1 /f
+
+<span class="comment">REM 更新 Group Policy</span>
+gpupdate /force
+
+echo 設定完成！請重新登入使設定生效。
+pause
+                    </div>
+
+                    <div class="alert alert-warning">
+                        <span class="alert-icon">⚠️</span>
+                        <div>執行此腳本前，請確保已建立管理員後門帳號，否則可能無法復原設定！</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Section 5: 開機自動載入 -->
+            <section id="autostart">
+                <h2>🚀 五、開機自動載入程式設定</h2>
+                
+                <h3>5.1 方法一：啟動資料夾（最簡單）</h3>
+                <div class="card">
+                    <div class="code-block" data-lang="Batch">
+<span class="comment">REM 開啟使用者啟動資料夾</span>
+shell:startup
+
+<span class="comment">REM 或直接路徑</span>
+explorer <span class="string">"C:\Users\%USERNAME%\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup"</span>
+
+<span class="comment">REM 開啟所有使用者啟動資料夾（需管理員權限）</span>
+shell:common startup
+<span class="comment">REM 路徑: C:\ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp</span>
+                    </div>
+                    <p>只需將程式捷徑或批次檔拖曳到此資料夾即可。</p>
+                </div>
+
+                <h3>5.2 方法二：登錄檔 Run</h3>
+                <div class="code-block" data-lang="Batch">
+<span class="comment">REM 當前使用者自動執行</span>
+reg add <span class="string">"HKCU\Software\Microsoft\Windows\CurrentVersion\Run"</span> /v <span class="string">"MyApp"</span> /t REG_SZ /d <span class="string">"C:\Program Files\MyApp\app.exe"</span> /f
+
+<span class="comment">REM 所有使用者自動執行（需管理員權限）</span>
+reg add <span class="string">"HKLM\Software\Microsoft\Windows\CurrentVersion\Run"</span> /v <span class="string">"MyApp"</span> /t REG_SZ /d <span class="string">"C:\Program Files\MyApp\app.exe"</span> /f
+
+<span class="comment">REM 延遲啟動（登入後執行一次）</span>
+reg add <span class="string">"HKCU\Software\Microsoft\Windows\CurrentVersion\RunOnce"</span> /v <span class="string">"MyApp"</span> /t REG_SZ /d <span class="string">"C:\Program Files\MyApp\app.exe"</span> /f
+
+<span class="comment">REM 查詢所有自動執行項目</span>
+reg query <span class="string">"HKCU\Software\Microsoft\Windows\CurrentVersion\Run"</span>
+reg query <span class="string">"HKLM\Software\Microsoft\Windows\CurrentVersion\Run"</span>
+
+<span class="comment">REM 刪除自動執行</span>
+reg delete <span class="string">"HKCU\Software\Microsoft\Windows\CurrentVersion\Run"</span> /v <span class="string">"MyApp"</span> /f
+                </div>
+
+                <h3>5.3 方法三：工作排程器（最強大）</h3>
+                <div class="card">
+                    <p>Task Scheduler 提供最靈活的自動執行選項，可設定延遲、條件、權限等。</p>
+                    
+                    <button class="collapsible">圖形介面建立</button>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <ol class="step-list">
+                                <li>開啟「工作排程器」(taskschd.msc)</li>
+                                <li>點選「建立基本工作」</li>
+                                <li>設定名稱: "Kiosk Auto Start"</li>
+                                <li>觸發程序: 「當使用者登入時」</li>
+                                <li>動作: 「啟動程式」
+                                    <ul>
+                                        <li>程式: <code>C:\Program Files\MyApp\app.exe</code></li>
+                                        <li>引數 (選用): 可加啟動參數</li>
+                                        <li>起始位置: <code>C:\Program Files\MyApp\</code></li>
+                                    </ul>
+                                </li>
+                                <li>勾選「以最高權限執行」(如需要)</li>
+                                <li>完成建立</li>
+                            </ol>
+                        </div>
+                    </div>
+
+                    <button class="collapsible">PowerShell 自動建立</button>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <div class="code-block" data-lang="PowerShell">
+<span class="comment"># 建立開機自動執行任務</span>
+<span class="keyword">$Action</span> = <span class="function">New-ScheduledTaskAction</span> -Execute <span class="string">"C:\Program Files\MyApp\app.exe"</span>
+<span class="keyword">$Trigger</span> = <span class="function">New-ScheduledTaskTrigger</span> -AtLogOn -User <span class="string">"KioskUser"</span>
+<span class="keyword">$Principal</span> = <span class="function">New-ScheduledTaskPrincipal</span> -UserId <span class="string">"KioskUser"</span> -LogonType Interactive -RunLevel Highest
+<span class="keyword">$Settings</span> = <span class="function">New-ScheduledTaskSettingsSet</span> -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
+
+<span class="function">Register-ScheduledTask</span> -TaskName <span class="string">"KioskAutoStart"</span> -Action <span class="keyword">$Action</span> -Trigger <span class="keyword">$Trigger</span> -Principal <span class="keyword">$Principal</span> -Settings <span class="keyword">$Settings</span>
+
+<span class="comment"># 延遲 30 秒啟動</span>
+<span class="keyword">$Trigger</span> = <span class="function">New-ScheduledTaskTrigger</span> -AtLogOn -User <span class="string">"KioskUser"</span>
+<span class="keyword">$Trigger</span>.Delay = <span class="string">"PT30S"</span>  <span class="comment"># ISO 8601 duration format</span>
+
+<span class="comment"># 查看所有排程任務</span>
+<span class="function">Get-ScheduledTask</span> | Where-Object {$_.State -ne <span class="string">"Disabled"</span>}
+
+<span class="comment"># 刪除任務</span>
+<span class="function">Unregister-ScheduledTask</span> -TaskName <span class="string">"KioskAutoStart"</span> -Confirm:<span class="keyword">$false</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button class="collapsible">XML 任務匯入</button>
+                    <div class="collapsible-content">
+                        <div class="collapsible-content-inner">
+                            <p>建立 <code>AutoStart.xml</code>：</p>
+                            <div class="code-block" data-lang="XML">
+<span class="keyword">&lt;?xml version="1.0" encoding="UTF-16"?&gt;</span>
+&lt;Task version=<span class="string">"1.2"</span> xmlns=<span class="string">"http://schemas.microsoft.com/windows/2004/02/mit/task"</span>&gt;
+  &lt;Triggers&gt;
+    &lt;LogonTrigger&gt;
+      &lt;Enabled&gt;<span class="keyword">true</span>&lt;/Enabled&gt;
+      &lt;UserId&gt;KioskUser&lt;/UserId&gt;
+      &lt;Delay&gt;PT30S&lt;/Delay&gt;
+    &lt;/LogonTrigger&gt;
+  &lt;/Triggers&gt;
+  &lt;Actions Context=<span class="string">"Author"</span>&gt;
+    &lt;Exec&gt;
+      &lt;Command&gt;C:\Program Files\MyApp\app.exe&lt;/Command&gt;
+    &lt;/Exec&gt;
+  &lt;/Actions&gt;
+  &lt;Settings&gt;
+    &lt;AllowStartOnDemand&gt;<span class="keyword">true</span>&lt;/AllowStartOnDemand&gt;
+    &lt;AllowHardTerminate&gt;<span class="keyword">false</span>&lt;/AllowHardTerminate&gt;
+    &lt;ExecutionTimeLimit&gt;PT0S&lt;/ExecutionTimeLimit&gt;
+  &lt;/Settings&gt;
+&lt;/Task&gt;
+                            </div>
+
+                            <p>匯入任務：</p>
+                            <div class="code-block" data-lang="Batch">
+schtasks /create /tn <span class="string">"KioskAutoStart"</span> /xml <span class="string">"C:\Config\AutoStart.xml"</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <h3>5.4 方法四：自動登入 + 啟動腳本</h3>
+                <div class="card">
+                    <h4>建立啟動腳本 <code>startup.bat</code></h4>
+                    <div class="code-block" data-lang="Batch">
+<span class="comment">@echo off</span>
+echo 正在啟動 Kiosk 系統...
+
+<span class="comment">REM 等待系統完全啟動</span>
+timeout /t 15 /nobreak
+
+<span class="comment">REM 關閉不必要的服務</span>
+taskkill /f /im OneDrive.exe 2&gt;nul
+
+<span class="comment">REM 清理桌面臨時檔</span>
+del /q <span class="string">"%USERPROFILE%\Desktop\*.tmp"</span>
+
+<span class="comment">REM 啟動主程式</span>
+start <span class="string">""</span> <span class="string">"C:\Program Files\MyApp\app.exe"</span>
+
+<span class="comment">REM 啟動 Edge Kiosk 模式</span>
+start msedge.exe --kiosk https://your-website.com --edge-kiosk-type=fullscreen
+
+<span class="comment">REM 監控程式，如果關閉則重新啟動</span>
+:MONITOR
+timeout /t 5 /nobreak
+tasklist /fi <span class="string">"imagename eq app.exe"</span> | find /i <span class="string">"app.exe"</span> &gt;nul
+<span class="keyword">if</span> errorlevel 1 (
+    echo 偵測到程式關閉，正在重新啟動...
+    start <span class="string">""</span> <span class="string">"C:\Program Files\MyApp\app.exe"</span>
+)
+goto MONITOR
+                    </div>
+
+                    <p>將此腳本放入啟動資料夾或設定為登錄檔 Run 項目。</p>
+                </div>
+
+                <h3>5.5 開機自動啟動最佳實踐</h3>
+                <div class="grid-2">
+                    <div class="feature-box">
+                        <h4>✅ 推薦做法</h4>
+                        <ul>
+                            <li>使用工作排程器 - 最可靠</li>
+                            <li>設定延遲啟動 (30-60秒)</li>
+                            <li>記錄啟動日誌</li>
+                            <li>建立程式監控機制</li>
+                            <li>設定自動重啟守護程序</li>
+                        </ul>
+                    </div>
+                    <div class="feature-box">
+                        <h4>❌ 避免做法</h4>
+                        <ul>
+                            <li>不要在 Run 登錄檔放太多項目</li>
+                            <li>不要使用 RunOnce (只執行一次)</li>
+                            <li>避免啟動過大的程式</li>
+                            <li>不要依賴使用者互動</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Section 6: BIOS 設定 -->
+            <section id="bios">
+                <h2>⚙️ 六、BIOS / UEFI 設定</h2>
+                
+                <div class="alert alert-warning">
+                    <span class="alert-icon">⚠️</span>
+                    <div>
+                        BIOS/UEFI 設定因主機板廠商而異。以下為通用設定步驟，實際選項名稱可能略有不同。
+                    </div>
+                </div>
+
+                <h3>6.1 進入 BIOS 設定</h3>
+                <div class="card">
+                    <h4>常見按鍵</h4>
+                    <ul>
+                        <li><strong>Dell:</strong> F2 或 F12</li>
+                        <li><strong>HP:</strong> F10 或 Esc</li>
+                        <li><strong>Lenovo:</strong> F1 或 F2</li>
+                        <li><strong>ASUS:</strong> F2 或 Del</li>
+                        <li><strong>Acer:</strong> F2 或 Del</li>
+                        <li><strong>MSI:</strong> Del</li>
+                    </ul>
+
+                    <h4>從 Windows 進入 UEFI</h4>
+                    <div class="code-block" data-lang="PowerShell">
+<span class="comment"># 重啟並進入 UEFI 設定</span>
+shutdown /r /fw /t 0
+                    </div>
+                </div>
+
+                <h3>6.2 開機自動啟動設定</h3>
+                
+                <button class="collapsible">1. AC Power Loss 設定</button>
+                <div class="collapsible-content">
+                    <div class="collapsible-content-inner">
+                        <p>設定電源恢復後的行為（斷電後自動開機）</p>
+                        <ul>
+                            <li>進入 BIOS → Power Management</li>
+                            <li>找到 "AC Power Loss" 或 "After Power Loss"</li>
+                            <li>設定為：<strong>Power On</strong> 或 <strong>Last State</strong></li>
+                            <li>儲存並離開</li>
+                        </ul>
+                        <div class="alert alert-info">
+                            <span class="alert-icon">💡</span>
+                            <div>適用場景：無人值守的公用電腦、展示機，停電後恢復時自動開機。</div>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="collapsible">2. Wake-on-LAN (WOL)</button>
+                <div class="collapsible-content">
+                    <div class="collapsible-content-inner">
+                        <p>透過網路遠端喚醒電腦</p>
+                        <ol>
+                            <li>BIOS → Advanced → APM Configuration</li>
+                            <li>啟用 "Power On By PCI-E" 或 "Wake-on-LAN"</li>
+                            <li>Windows 設定：
+                                <ul>
+                                    <li>裝置管理員 → 網路卡 → 內容</li>
+                                    <li>電源管理 → 勾選「允許這個裝置喚醒電腦」</li>
+                                    <li>進階 → 啟用 "Wake on Magic Packet"</li>
+                                </ul>
+                            </li>
+                        </ol>
+
+                        <h4>測試 WOL</h4>
+                        <div class="code-block" data-lang="PowerShell">
+<span class="comment"># 取得網卡 MAC 位址</span>
+<span class="function">Get-NetAdapter</span> | Select Name, MacAddress
+
+<span class="comment"># 從其他電腦發送 Magic Packet（需要工具如 WakeMeOnLan）</span>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="collapsible">3. 定時開機 (RTC Alarm)</button>
+                <div class="collapsible-content">
+                    <div class="collapsible-content-inner">
+                        <p>設定每天固定時間自動開機</p>
+                        <ol>
+                            <li>BIOS → Power Management</li>
+                            <li>找到 "RTC Alarm" 或 "Resume By RTC"</li>
+                            <li>設定：
+                                <ul>
+                                    <li>啟用 RTC Alarm</li>
+                                    <li>設定開機時間（例如每天 08:00）</li>
+                                    <li>選擇重複模式（Every Day / Weekdays）</li>
+                                </ul>
+                            </li>
+                        </ol>
+                        <div class="alert alert-success">
+                            <span class="alert-icon">✅</span>
+                            <div>適用場景：營業時間自動開機，下班時間自動關機。</div>
+                        </div>
+                    </div>
+                </div>
+
+                <h3>6.3 安全性設定</h3>
+                
+                <button class="collapsible">BIOS 密碼保護</button>
+                <div class="collapsible-content">
+                    <div class="collapsible-content-inner">
+                        <ol>
+                            <li>BIOS → Security</li>
+                            <li>設定 "Supervisor Password"（管理員密碼）</li>
+                            <li>設定 "User Password"（一般使用者密碼，可選）</li>
+                            <li>啟用 "Password on Boot"</li>
+                        </ol>
+                        <div class="alert alert-danger">
+                            <span class="alert-icon">🔒</span>
+                            <div><strong>重要！</strong>請妥善保存 BIOS 密碼。忘記密碼需要清除 CMOS（拔電池或跳線）。</div>
+                        </div>
+                    </div>
+                </div>
+
+                <button class="collapsible">開機順序鎖定</button>
+                <div class="collapsible-content">
+                    <div class="collapsible-content-inner">
+                        <ul>
+                            <li>BIOS → Boot</li>
+                            <li>設定開機順序：硬碟優先</li>
+                            <li>停用 USB Boot / CD Boot（防止從外部裝置開機）</li>
+                            <li>啟用 "Fast Boot"</li>
+                            <li>停用 "Boot Menu" (F12)</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <button class="collapsible">Secure Boot</button>
+                <div class="collapsible-content">
+                    <div class="collapsible-content-inner">
+                        <p>防止未簽章的作業系統或惡意軟體啟動</p>
+                        <ul>
+                            <li>BIOS → Security → Secure Boot</li>
+                            <li>設定為 <strong>Enabled</strong></li>
+                            <li>Secure Boot Mode: <strong>Standard</strong></li>
+                        </ul>
+                        <div class="alert alert-warning">
+                            <span class="alert-icon">⚠️</span>
+                            <div>注意：某些舊版 Linux 或自製映像可能無法在 Secure Boot 下啟動。</div>
+                        </div>
+                    </div>
+                </div>
+
+                <h3>6.4 效能優化設定</h3>
+                <div class="card">
+                    <ul>
+                        <li>✅ 啟用 Fast Boot</li>
+                        <li>✅ 停用 Quiet Boot（顯示開機畫面）</li>
+                        <li>✅ 啟用 Intel VT-x / AMD-V（虛擬化）</li>
+                        <li>✅ 啟用 AHCI 模式（硬碟效能優化）</li>
+                        <li>✅ 停用 CSM (Legacy Boot)，使用純 UEFI</li>
+                        <li>❌ 停用不用的內建裝置（省電）</li>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- Section 7: 系統保護 -->
+            <section id="security">
+                <h2>🛡️ 七、系統保護與管理</h2>
+                
+                <h3>7.1 Windows Defender 設定</h3>
+                <div class="code-block" data-lang="PowerShell">
+<span class="comment"># 更新病毒定義</span>
+<span class="function">Update-MpSignature</span>
+
+<span class="comment"># 執行完整掃描</span>
+<span class="function">Start-MpScan</span> -ScanType FullScan
+
+<span class="comment"># 設定排除路徑（效能優化）</span>
+<span class="function">Add-MpPreference</span> -ExclusionPath <span class="string">"C:\MyApp"</span>
+
+<span class="comment"># 停用 Windows Defender（不建議）</span>
+<span class="function">Set-MpPreference</span> -DisableRealtimeMonitoring <span class="keyword">$true</span>
+                </div>
+
+                <h3>7.2 防火牆規則</h3>
+                <div class="code-block" data-lang="PowerShell">
+<span class="comment"># 封鎖特定程式的網路存取</span>
+<span class="function">New-NetFirewallRule</span> -DisplayName <span class="string">"Block Chrome"</span> -Direction Outbound -Program <span class="string">"C:\Program Files\Google\Chrome\Application\chrome.exe"</span> -Action Block
+
+<span class="comment"># 只允許特定程式連網</span>
+<span class="function">Set-NetFirewallProfile</span> -Profile Domain,Public,Private -DefaultOutboundAction Block
+<span class="function">New-NetFirewallRule</span> -DisplayName <span class="string">"Allow MyApp"</span> -Direction Outbound -Program <span class="string">"C:\MyApp\app.exe"</span> -Action Allow
+
+<span class="comment"># 查看所有規則</span>
+<span class="function">Get-NetFirewallRule</span> | Where-Object {$_.Enabled -eq <span class="string">"True"</span>}
+                </div>
+
+                <h3>7.3 檔案系統監控</h3>
+                <div class="card">
+                    <h4>使用 NTFS 權限保護系統檔案</h4>
+                    <div class="code-block" data-lang="PowerShell">
+<span class="comment"># 移除使用者對 C:\ 的寫入權限</span>
+<span class="keyword">$acl</span> = <span class="function">Get-Acl</span> <span class="string">"C:\"</span>
+<span class="keyword">$rule</span> = <span class="function">New-Object</span> System.Security.AccessControl.FileSystemAccessRule(<span class="string">"Users"</span>, <span class="string">"Write"</span>, <span class="string">"Deny"</span>)
+<span class="keyword">$acl</span>.SetAccessRule(<span class="keyword">$rule</span>)
+<span class="function">Set-Acl</span> <span class="string">"C:\"</span> <span class="keyword">$acl</span>
+
+<span class="comment"># 設定唯讀資料夾</span>
+<span class="function">Set-ItemProperty</span> -Path <span class="string">"C:\PublicData"</span> -Name IsReadOnly -Value <span class="keyword">$true</span>
+                    </div>
+                </div>
+
+                <h3>7.4 事件日誌監控</h3>
+                <div class="code-block" data-lang="PowerShell">
+<span class="comment"># 查看登入失敗記錄</span>
+<span class="function">Get-WinEvent</span> -LogName Security | Where-Object {$_.Id -eq 4625} | Select -First 10
+
+<span class="comment"># 匯出事件日誌</span>
+<span class="function">Get-EventLog</span> -LogName System -Newest 100 | <span class="function">Export-Csv</span> <span class="string">"C:\Logs\system.csv"</span>
+
+<span class="comment"># 清除日誌</span>
+<span class="function">Clear-EventLog</span> -LogName Application, System
+                </div>
+
+                <h3>7.5 系統健康檢查腳本</h3>
+                <div class="code-block" data-lang="PowerShell">
+<span class="comment"># 儲存為 SystemCheck.ps1</span>
+
+<span class="function">Write-Host</span> <span class="string">"=== 系統健康檢查 ==="</span> -ForegroundColor Cyan
+
+<span class="comment"># 檢查磁碟空間</span>
+<span class="keyword">$disk</span> = <span class="function">Get-PSDrive</span> C
+<span class="function">Write-Host</span> <span class="string">"磁碟剩餘空間: $([math]::Round($disk.Free/1GB, 2)) GB"</span>
+
+<span class="comment"># 檢查 CPU 使用率</span>
+<span class="keyword">$cpu</span> = (<span class="function">Get-Counter</span> <span class="string">'\Processor(_Total)\% Processor Time'</span>).CounterSamples.CookedValue
+<span class="function">Write-Host</span> <span class="string">"CPU 使用率: $([math]::Round($cpu, 2))%"</span>
+
+<span class="comment"># 檢查記憶體</span>
+<span class="keyword">$mem</span> = <span class="function">Get-CimInstance</span> Win32_OperatingSystem
+<span class="keyword">$memUsed</span> = [math]::Round(((<span class="keyword">$mem</span>.TotalVisibleMemorySize - <span class="keyword">$mem</span>.FreePhysicalMemory)/<span class="keyword">$mem</span>.TotalVisibleMemorySize)*100, 2)
+<span class="function">Write-Host</span> <span class="string">"記憶體使用率: $memUsed%"</span>
+
+<span class="comment"># 檢查重要服務</span>
+<span class="keyword">$services</span> = @(<span class="string">"Spooler"</span>, <span class="string">"Winmgmt"</span>, <span class="string">"EventLog"</span>)
+<span class="keyword">foreach</span> (<span class="keyword">$svc</span> in <span class="keyword">$services</span>) {
+    <span class="keyword">$status</span> = (<span class="function">Get-Service</span> <span class="keyword">$svc</span>).Status
+    <span class="function">Write-Host</span> <span class="string">"$svc : $status"</span>
+}
+
+<span class="comment"># 檢查 Windows Update</span>
+<span class="keyword">$updates</span> = (<span class="function">New-Object</span> -ComObject Microsoft.Update.AutoUpdate).Results
+<span class="function">Write-Host</span> <span class="string">"最後更新: $($updates.LastInstallationSuccessDate)"</span>
+                </div>
+            </section>
+
+            <!-- Section 8: 實用腳本 -->
+            <section id="scripts">
+                <h2>📜 八、實用腳本工具集</h2>
+                
+                <h3>8.1 一鍵部署完整 Kiosk 系統</h3>
+                <div class="card">
+                    <p>此腳本將自動完成所有設定（需管理員權限）：</p>
+                    <div class="code-block" data-lang="PowerShell">
+<span class="comment"># DeployKiosk.ps1 - 完整自動部署腳本</span>
+
+<span class="comment"># 檢查管理員權限</span>
+<span class="keyword">if</span> (-NOT ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole] <span class="string">"Administrator"</span>)) {
+    <span class="function">Write-Error</span> <span class="string">"請以管理員身份執行此腳本！"</span>
+    exit
+}
+
+<span class="function">Write-Host</span> <span class="string">"開始部署 Kiosk 系統..."</span> -ForegroundColor Green
+
+<span class="comment"># 1. 建立 Kiosk 使用者</span>
+<span class="keyword">$Password</span> = ConvertTo-SecureString <span class="string">"Kiosk@2025"</span> -AsPlainText -Force
+<span class="function">New-LocalUser</span> <span class="string">"KioskUser"</span> -Password <span class="keyword">$Password</span> -FullName <span class="string">"Kiosk User"</span> -Description <span class="string">"公用終端機使用者"</span> -ErrorAction SilentlyContinue
+<span class="function">Set-LocalUser</span> -Name <span class="string">"KioskUser"</span> -PasswordNeverExpires <span class="keyword">$true</span>
+
+<span class="comment"># 2. 設定自動登入</span>
+<span class="keyword">$RegPath</span> = <span class="string">"HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"</span>
+<span class="function">Set-ItemProperty</span> -Path <span class="keyword">$RegPath</span> -Name <span class="string">"AutoAdminLogon"</span> -Value <span class="string">"1"</span>
+<span class="function">Set-ItemProperty</span> -Path <span class="keyword">$RegPath</span> -Name <span class="string">"DefaultUserName"</span> -Value <span class="string">"KioskUser"</span>
+<span class="function">Set-ItemProperty</span> -Path <span class="keyword">$RegPath</span> -Name <span class="string">"DefaultPassword"</span> -Value <span class="string">"Kiosk@2025"</span>
+
+<span class="comment"># 3. 套用 Group Policy 限制</span>
+reg add <span class="string">"HKCU\Software\Policies\Microsoft\Windows\System"</span> /v DisableCMD /t REG_DWORD /d 2 /f
+reg add <span class="string">"HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\System"</span> /v DisableRegistryTools /t REG_DWORD /d 1 /f
+reg add <span class="string">"HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\System"</span> /v DisableTaskMgr /t REG_DWORD /d 1 /f
+
+<span class="comment"># 4. 建立啟動任務</span>
+<span class="keyword">$Action</span> = <span class="function">New-ScheduledTaskAction</span> -Execute <span class="string">"msedge.exe"</span> -Argument <span class="string">"--kiosk https://your-website.com --edge-kiosk-type=fullscreen"</span>
+<span class="keyword">$Trigger</span> = <span class="function">New-ScheduledTaskTrigger</span> -AtLogOn -User <span class="string">"KioskUser"</span>
+<span class="keyword">$Principal</span> = <span class="function">New-ScheduledTaskPrincipal</span> -UserId <span class="string">"KioskUser"</span> -LogonType Interactive
+<span class="function">Register-ScheduledTask</span> -TaskName <span class="string">"KioskAutoStart"</span> -Action <span class="keyword">$Action</span> -Trigger <span class="keyword">$Trigger</span> -Principal <span class="keyword">$Principal</span> -Force
+
+<span class="comment"># 5. 更新 Group Policy</span>
+gpupdate /force
+
+<span class="function">Write-Host</span> <span class="string">"部署完成！系統將在 10 秒後重新啟動..."</span> -ForegroundColor Green
+<span class="function">Start-Sleep</span> -Seconds 10
+<span class="function">Restart-Computer</span> -Force
+                    </div>
+
+                    <div class="alert alert-success">
+                        <span class="alert-icon">✅</span>
+                        <div>執行此腳本後，系統會自動重啟並進入 Kiosk 模式。</div>
+                    </div>
+                </div>
+
+                <h3>8.2 系統還原腳本</h3>
+                <div class="code-block" data-lang="Batch">
+<span class="comment">REM RestoreSystem.bat - 移除所有 Kiosk 設定</span>
+<span class="comment">@echo off</span>
+
+echo 正在還原系統設定...
+
+<span class="comment">REM 移除 Kiosk 設定</span>
+powershell -Command <span class="string">"Clear-AssignedAccess"</span>
+
+<span class="comment">REM 刪除使用者</span>
+net user KioskUser /delete
+
+<span class="comment">REM 移除自動登入</span>
+reg delete <span class="string">"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"</span> /v AutoAdminLogon /f
+reg delete <span class="string">"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"</span> /v DefaultUserName /f
+reg delete <span class="string">"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon"</span> /v DefaultPassword /f
+
+<span class="comment">REM 移除 Group Policy 限制</span>
+reg delete <span class="string">"HKCU\Software\Policies\Microsoft\Windows\System"</span> /v DisableCMD /f
+reg delete <span class="string">"HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\System"</span> /v DisableRegistryTools /f
+reg delete <span class="string">"HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\System"</span> /v DisableTaskMgr /f
+
+<span class="comment">REM 刪除排程任務</span>
+schtasks /delete /tn <span class="string">"KioskAutoStart"</span> /f
+
+gpupdate /force
+
+echo 還原完成！
+pause
+                </div>
+
+                <h3>8.3 監控與守護程序</h3>
+                <div class="code-block" data-lang="PowerShell">
+<span class="comment"># WatchDog.ps1 - 程式監控與自動重啟</span>
+
+<span class="keyword">$ProcessName</span> = <span class="string">"YourApp"</span>
+<span class="keyword">$ProcessPath</span> = <span class="string">"C:\Program Files\YourApp\app.exe"</span>
+<span class="keyword">$CheckInterval</span> = 10 <span class="comment"># 秒</span>
+
+<span class="function">Write-Host</span> <span class="string">"啟動監控程序: $ProcessName"</span>
+
+<span class="keyword">while</span> (<span class="keyword">$true</span>) {
+    <span class="keyword">$process</span> = <span class="function">Get-Process</span> -Name <span class="keyword">$ProcessName</span> -ErrorAction SilentlyContinue
+    
+    <span class="keyword">if</span> (-not <span class="keyword">$process</span>) {
+        <span class="function">Write-Host</span> <span class="string">"[$(Get-Date)] 偵測到程式已關閉，正在重新啟動..."</span> -ForegroundColor Yellow
+        <span class="function">Start-Process</span> <span class="keyword">$ProcessPath</span>
+        <span class="function">Start-Sleep</span> -Seconds 5
+    }
+    
+    <span class="function">Start-Sleep</span> -Seconds <span class="keyword">$CheckInterval</span>
+}
+                </div>
+
+                <h3>8.4 定時清理腳本</h3>
+                <div class="code-block" data-lang="Batch">
+<span class="comment">REM CleanupDaily.bat - 每日清理任務</span>
+<span class="comment">@echo off</span>
+
+<span class="comment">REM 清理臨時檔</span>
+del /q /f /s <span class="string">"%TEMP%\*"</span>
+del /q /f /s <span class="string">"C:\Windows\Temp\*"</span>
+
+<span class="comment">REM 清理瀏覽器快取</span>
+RunDll32.exe InetCpl.cpl,ClearMyTracksByProcess 255
+
+<span class="comment">REM 清理桌面暫存檔</span>
+del /q <span class="string">"%USERPROFILE%\Desktop\*.tmp"</span>
+
+<span class="comment">REM 清理回收筒</span>
+rd /s /q <span class="string">"%systemdrive%\$Recycle.Bin"</span>
+
+<span class="comment">REM 釋放磁碟空間</span>
+cleanmgr /sagerun:1
+
+echo 清理完成
+                </div>
+            </section>
+
+            <!-- 結論 -->
+            <div class="alert alert-success">
+                <span class="alert-icon">🎉</span>
+                <div>
+                    <strong>恭喜！</strong>您已完成 Windows 公用電腦自動還原系統的學習。<br>
+                    建議從 <strong>Windows Kiosk Mode</strong> 開始，它是免費且功能強大的解決方案。<br>
+                    如需更高級的功能，可考慮 Deep Freeze 等商業方案。
+                </div>
+            </div>
+
+        </div>
+
+        <footer>
+            <p>📧 如有技術問題，歡迎討論交流</p>
+            <p>版本 1.0 | 最後更新：2025年10月</p>
+        </footer>
+    </div>
+
+    <script>
+        // 可折疊區塊功能
+        document.querySelectorAll('.collapsible').forEach(button => {
+            button.addEventListener('click', function() {
+                this.classList.toggle('active');
+                const content = this.nextElementSibling;
+                
+                if (content.style.maxHeight) {
+                    content.style.maxHeight = null;
+                } else {
+                    content.style.maxHeight = content.scrollHeight + 'px';
+                }
+            });
+        });
+
+        // 平滑捲動
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function(e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                }
+            });
+        });
+
+        // 程式碼區塊點擊複製
+        document.querySelectorAll('.code-block').forEach(block => {
+            block.style.cursor = 'pointer';
+            block.title = '點擊複製程式碼';
+            
+            block.addEventListener('click', function() {
+                const code = this.innerText;
+                navigator.clipboard.writeText(code).then(() => {
+                    const originalBg = this.style.background;
+                    this.style.background = '#2d5a2d';
+                    
+                    setTimeout(() => {
+                        this.style.background = originalBg;
+                    }, 200);
+                });
+            });
+        });
+
+        // 載入動畫
+        window.addEventListener('load', () => {
+            document.querySelectorAll('section').forEach((section, index) => {
+                section.style.animationDelay = `${index * 0.1}s`;
+            });
+        });
+    </script>
+</body>
+</html>
